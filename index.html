@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Noushad Bhuiyan | 3D Portfolio</title>
     <meta name="description" content="Interactive 3D portfolio of Noushad Bhuiyan: Unity game developer, Flutter and full stack web developer.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,7 +41,8 @@
             <button data-go="2">Services</button>
             <button data-go="3">Projects</button>
             <button data-go="4">Education</button>
-            <button data-go="5">Contact</button>
+            <button data-go="5">Certificates</button>
+            <button data-go="6">Contact</button>
         </nav>
     </header>
 
@@ -56,7 +57,7 @@
             <p class="lede">Unity games, Flutter apps and full stack web: built end to end, from UI to cloud.</p>
             <div class="cta">
                 <button class="btn" data-go="3">View my projects</button>
-                <button class="btn ghost" data-go="5">Contact me</button>
+                <button class="btn ghost" data-go="6">Contact me</button>
             </div>
             <div class="socials">
                 <a href="https://www.facebook.com/mdamir.khan.7587370" target="_blank" rel="noopener"><img src="images/fb.png" alt="Facebook"></a>
@@ -119,8 +120,21 @@
         </div>
     </section>
 
-    <!-- 5: CONTACT -->
-    <section class="panel" id="panel-5" aria-label="Contact">
+    <!-- 5: CERTIFICATES -->
+    <section class="panel" id="panel-5" aria-label="Certificates">
+        <div class="panel-head"><h2>🏆 Certificates</h2><p>Click a certificate to view it full-size</p></div>
+        <div class="cert-controls ui">
+            <button class="round" id="prevCert" aria-label="Previous certificate">‹</button>
+            <div class="cert-meta">
+                <strong id="certTitle">…</strong>
+                <span id="certCount"></span>
+            </div>
+            <button class="round" id="nextCert" aria-label="Next certificate">›</button>
+        </div>
+    </section>
+
+    <!-- 6: CONTACT -->
+    <section class="panel" id="panel-6" aria-label="Contact">
         <div class="contact-card ui">
             <h2>💬 Get In Touch</h2>
             <p class="sub">Feel free to reach out! I'll get back to you as soon as possible.</p>
@@ -156,6 +170,15 @@
                 <div id="modalLinks" class="cta"></div>
             </div>
         </div>
+    </div>
+
+    <!-- Certificate lightbox -->
+    <div id="certLightbox" class="cert-lightbox" hidden aria-modal="true" role="dialog" aria-label="Certificate viewer">
+        <button id="certLbClose" class="cert-lb-close" aria-label="Close">×</button>
+        <button id="certLbPrev" class="cert-lb-nav cert-lb-prev" aria-label="Previous">‹</button>
+        <img id="certLbImg" src="" alt="Certificate" class="cert-lb-img">
+        <button id="certLbNext" class="cert-lb-nav cert-lb-next" aria-label="Next">›</button>
+        <div id="certLbCaption" class="cert-lb-caption"></div>
     </div>
 
     <div id="scroll-space"></div>

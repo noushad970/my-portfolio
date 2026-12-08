@@ -3,6 +3,14 @@
 // The .glb props in models/ are built by blender/build_models.py.
 
 /* ------------------------------------------------------------------ data */
+const CERTIFICATES = [
+    { title: 'Certificate 1', img: 'images/Certificate/IMG_20261208_233444.jpg.jpeg' },
+    { title: 'Certificate 2', img: 'images/Certificate/IMG_20261208_233951.jpg.jpeg' },
+    { title: 'Certificate 3', img: 'images/Certificate/IMG_20261208_234006.jpg.jpeg' },
+    { title: 'Certificate 4', img: 'images/Certificate/IMG_20261208_234016.jpg.jpeg' },
+    { title: 'Certificate 5', img: 'images/Certificate/IMG_20261208_234030.jpg.jpeg' },
+];
+
 const SKILLS = [
     { name: 'C++', logo: 'c++.gif', gif: 'coding.gif' },
     { name: 'C#', logo: 'csLogo.gif', gif: 'API.gif' },
@@ -90,11 +98,11 @@ const EDUCATION = [
       img: 'images/university.jpg', url: 'https://www.pstu.ac.bd/' },
 ];
 
-const N = 6; // stations: 0 home, 1 skills, 2 services, 3 projects, 4 education, 5 contact
+const N = 7; // stations: 0 home, 1 skills, 2 services, 3 projects, 4 education, 5 certs, 6 contact
 const GAP = 38;
-const ANCHOR_X = [0, 6, -6, 0, 6, -4];
-const ANCHOR_Y = [0, -1, 1, 0, -1, 0];
-const BASE_DIST = [10, 11.5, 13, 17.5, 12, 10.5];
+const ANCHOR_X = [0, 6, -6, 0, 6, -5, -4];
+const ANCHOR_Y = [0, -1, 1, 0, -1, 0.5, 0];
+const BASE_DIST = [10, 11.5, 13, 17.5, 12, 11, 10.5];
 
 /* ------------------------------------------------------------------ boot */
 const $ = s => document.querySelector(s);
@@ -390,7 +398,61 @@ function fail(reason, err) {
         return g;
     });
 
-    /* ---------- station 5: contact ---------- */
+    /* ---------- station 5: certificates ---------- */
+    const certG = new THREE.Group(); scene.add(certG);
+    let certIndex = 0;
+    const certRing = new THREE.Group(); certG.add(certRing);
+    const CERT_R = 4.5, CERT_STEP = (Math.PI * 2) / CERTIFICATES.length;
+    const certFrames = CERTIFICATES.map((c, k) => {
+        const angle = k * CERT_STEP;
+        const g = new THREE.Group();
+        // Gold border
+        const border = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, .10),
+            new THREE.MeshBasicMaterial({ color: 0xf1c40f }));
+        // Certificate photo
+        const photo = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 2.1),
+            new THREE.MeshBasicMaterial({ map: loadTex(c.img, 3.1 / 2.1) }));
+        photo.position.z = .06;
+        // Number label
+        const numLabel = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .7),
+            new THREE.MeshBasicMaterial({ transparent: true,
+                map: canvasTex(680, 140, (ctx, w, h) => {
+                    rr(ctx, 2, 2, w-4, h-4, 16); ctx.fillStyle = 'rgba(10,8,30,.85)'; ctx.fill();
+                    ctx.font = F('700', 32); ctx.fillStyle = '#f1c40f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(`🏆 Certificate ${k+1}`, w/2, h/2);
+                })
+            }));
+        numLabel.position.set(0, -1.65, .06);
+        g.add(border, photo, numLabel);
+        g.position.set(Math.sin(angle) * CERT_R, 0, Math.cos(angle) * CERT_R);
+        g.rotation.y = -angle;
+        g.userData = { k };
+        const ud = { kind: 'cert', station: 5, root: g, k };
+        border.userData = photo.userData = numLabel.userData = ud;
+        interactives.push(border, photo, numLabel);
+        certRing.add(g);
+        return g;
+    });
+    // Floor ring
+    const certFlr = new THREE.Mesh(new THREE.TorusGeometry(CERT_R + .3, .04, 8, 120),
+        new THREE.MeshBasicMaterial({ color: 0xf1c40f, transparent: true, opacity: .55 }));
+    certFlr.rotation.x = Math.PI / 2; certFlr.position.y = -2.0; certG.add(certFlr);
+    // Center gem
+    const certGem = new THREE.Mesh(new THREE.OctahedronGeometry(.85),
+        new THREE.MeshBasicMaterial({ color: 0xf1c40f, wireframe: true }));
+    certG.add(certGem);
+    let certRot = 0, certTarget = 0;
+
+    function setCertTitle() {
+        const c = CERTIFICATES[certIndex];
+        const el = document.getElementById('certTitle');
+        const cnt = document.getElementById('certCount');
+        if (el) el.textContent = `🏆 ${c.title}`;
+        if (cnt) cnt.textContent = `${certIndex + 1} / ${CERTIFICATES.length}`;
+    }
+    function goCert(d) { certTarget = Math.round(certTarget / CERT_STEP) * CERT_STEP - d * CERT_STEP; }
+
+    /* ---------- station 6: contact ---------- */
     const contactG = new THREE.Group(); scene.add(contactG);
     const cube = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.6), new THREE.MeshBasicMaterial({ color: 0x3498db, wireframe: true }));
     const cubeIn = new THREE.Mesh(new THREE.OctahedronGeometry(1.2), new THREE.MeshBasicMaterial({ color: 0xf1c40f, transparent: true, opacity: .55 }));
@@ -504,7 +566,8 @@ function fail(reason, err) {
             g.userData.home = new THREE.Vector3(k * 4.6, .6, -Math.abs(k) * .6);
             g.userData.rotY = -k * .22;
         });
-        contactG.position.copy(anchor(5)).add(new THREE.Vector3(portrait ? 0 : -4.6, portrait ? 3.4 : 0, 0));
+        certG.position.copy(anchor(5));
+        contactG.position.copy(anchor(6)).add(new THREE.Vector3(portrait ? 0 : -4.6, portrait ? 3.4 : 0, 0));
         contactG.scale.setScalar(portrait ? .6 : 1);
         heroOrbiters.forEach((pr, i) => {
             // Elliptical orbit, biased left so the props never sit under the text panel.
@@ -552,6 +615,10 @@ function fail(reason, err) {
     $('#nextGame').addEventListener('click', () => { activeRing = ringGame; goRing(ringGame,  1); });
     $('#prevApp').addEventListener('click',  () => { activeRing = ringApp;  goRing(ringApp,  -1); });
     $('#nextApp').addEventListener('click',  () => { activeRing = ringApp;  goRing(ringApp,   1); });
+
+    document.getElementById('prevCert')?.addEventListener('click', () => goCert(-1));
+    document.getElementById('nextCert')?.addEventListener('click', () => goCert(1));
+    setCertTitle();
 
     // skill popup
     const popup = $('#skillPopup'), popImg = popup.querySelector('img'), popLabel = popup.querySelector('span');
@@ -641,6 +708,17 @@ function fail(reason, err) {
         const d = o.userData;
         if (d.kind === 'project') openModal(d.i);
         else if (d.kind === 'edu') window.open(d.url, '_blank', 'noopener');
+        else if (d.kind === 'cert') {
+            const lb = document.getElementById('certLightbox');
+            const img = document.getElementById('certLbImg');
+            const cap = document.getElementById('certLbCaption');
+            if (lb && img) {
+                img.src = CERTIFICATES[d.k].img;
+                img.alt = CERTIFICATES[d.k].title;
+                if (cap) cap.textContent = CERTIFICATES[d.k].title;
+                lb.hidden = false;
+            }
+        }
         else if (d.kind === 'skill') showSkill(popFor === d.skill && !hoverCapable ? null : d.skill);
     });
     addEventListener('pointercancel', () => { pointer.down = false; pointer.dragging = false; });
@@ -759,6 +837,20 @@ function fail(reason, err) {
             g.scale.setScalar(g.scale.x + ((h ? 1.08 : 1) - g.scale.x) * .15);
         });
 
+        // certificates
+        certRot += (certTarget - certRot) * .09;
+        certRing.rotation.y = certRot;
+        const certNear = ((Math.round(-certRot / CERT_STEP) % CERTIFICATES.length) + CERTIFICATES.length) % CERTIFICATES.length;
+        if (certNear !== certIndex) { certIndex = certNear; setCertTitle(); }
+        certFrames.forEach(g => {
+            const isFront = g.userData.k === certNear;
+            const h = hovered && hovered.userData.root === g;
+            const sc = h ? 1.1 : (isFront ? 1.05 : 1);
+            g.scale.setScalar(g.scale.x + (sc - g.scale.x) * .15);
+        });
+        certFlr.rotation.z += .003 * sp;
+        certGem.rotation.y = t * .6 * sp; certGem.rotation.x = t * .4 * sp;
+
         // contact
         cube.rotation.x = t * .4 * sp; cube.rotation.y = t * .55 * sp;
         cubeIn.rotation.y = -t * .9 * sp; cubeIn.rotation.z = t * .5 * sp;
@@ -797,6 +889,33 @@ function fail(reason, err) {
 
         renderer.render(scene, camera);
     }
+    // Certificate lightbox controls
+    (function() {
+        const lb = document.getElementById('certLightbox');
+        const img = document.getElementById('certLbImg');
+        const cap = document.getElementById('certLbCaption');
+        let lbIdx = 0;
+        function showLb(k) {
+            lbIdx = ((k % CERTIFICATES.length) + CERTIFICATES.length) % CERTIFICATES.length;
+            img.src = CERTIFICATES[lbIdx].img;
+            img.alt = CERTIFICATES[lbIdx].title;
+            if (cap) cap.textContent = CERTIFICATES[lbIdx].title;
+        }
+        document.getElementById('certLbClose')?.addEventListener('click', () => { if (lb) lb.hidden = true; });
+        document.getElementById('certLbPrev')?.addEventListener('click', () => showLb(lbIdx - 1));
+        document.getElementById('certLbNext')?.addEventListener('click', () => showLb(lbIdx + 1));
+        lb?.addEventListener('click', e => { if (e.target === lb) lb.hidden = true; });
+        document.addEventListener('keydown', e => {
+            if (!lb || lb.hidden) return;
+            if (e.key === 'Escape') lb.hidden = true;
+            if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
+            if (e.key === 'ArrowRight') showLb(lbIdx + 1);
+        });
+        // Sync lightbox idx when cert is clicked
+        const origClick = document.getElementById('certLbImg');
+    })();
+
+
     camera.position.copy(camPath.getPoint(0));
     frame();
     loadModels();
