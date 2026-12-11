@@ -9,6 +9,7 @@ const CERTIFICATES = [
     { title: 'Certificate 3', img: 'images/Certificate/IMG_20261208_234006.jpg.jpeg' },
     { title: 'Certificate 4', img: 'images/Certificate/IMG_20261208_234016.jpg.jpeg' },
     { title: 'Certificate 5', img: 'images/Certificate/IMG_20261208_234030.jpg.jpeg' },
+    { title: 'SkillNet Certificate', img: 'images/Certificate/skillnet-certificate.png' },
 ];
 
 const SKILLS = [
@@ -148,7 +149,7 @@ function fail(reason, err) {
     renderer.setClearColor(0x070726, 1);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x070726, 0.012);
+    scene.fog = new THREE.FogExp2(0x03030f, 0.008);
     const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 400);
 
     // Lights are for the Blender models only; everything else is MeshBasicMaterial.
@@ -225,13 +226,14 @@ function fail(reason, err) {
 
     /* ---------- background: stars + floating wireframes ---------- */
     const farZ = -(N - 1) * GAP - 40;
+    const starTints = [0xffffff, 0xffffff, 0xcfe0ff, 0x9fc0ff, 0xfff1c9, 0xffd9a0].map(c => new THREE.Color(c));
     const starCount = lowPower ? 1400 : 3600;
     const starPos = new Float32Array(starCount * 3), starCol = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
         starPos[i * 3] = (Math.random() - .5) * 140;
         starPos[i * 3 + 1] = (Math.random() - .5) * 90;
         starPos[i * 3 + 2] = 30 + Math.random() * (farZ - 30);
-        const c = palette[(Math.random() * 4) | 0];
+        const c = starTints[(Math.random() * starTints.length) | 0];
         starCol[i * 3] = c.r; starCol[i * 3 + 1] = c.g; starCol[i * 3 + 2] = c.b;
     }
     const starGeo = new THREE.BufferGeometry();
@@ -245,12 +247,213 @@ function fail(reason, err) {
     const floaterCount = lowPower ? 22 : 46;
     for (let i = 0; i < floaterCount; i++) {
         const m = new THREE.Mesh(floatGeos[i % floatGeos.length],
-            new THREE.MeshBasicMaterial({ color: palette[i % 4], wireframe: true, transparent: true, opacity: .55 }));
+            new THREE.MeshBasicMaterial({ color: 0x9aa4c4, wireframe: true, transparent: true, opacity: .28, fog: false }));
         const side = Math.random() < .5 ? -1 : 1;
         m.position.set(side * (9 + Math.random() * 18), (Math.random() - .5) * 22, 10 - Math.random() * (N * GAP + 20));
         m.userData = { s: new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(.6), y0: m.position.y, ph: Math.random() * 6.28 };
         floaters.push(m); scene.add(m);
     }
+
+    /* ---------- space theme: sun, planets, nebulae, shooting stars, big bangs ---------- */
+    const space = (() => {
+        const rnd = (a, b) => a + Math.random() * (b - a);
+        const spriteMat = (tex, opacity = 1) => new THREE.SpriteMaterial({
+            map: tex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+        const glowTex = (stops) => canvasTex(256, 256, (ctx, w, h) => {
+            const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+            stops.forEach(([o, c]) => g.addColorStop(o, c));
+            ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        });
+        const glow = (stops, size, x, y, z, op = 1) => {
+            const s = new THREE.Sprite(spriteMat(glowTex(stops), op));
+            s.scale.set(size, size, 1); s.position.set(x, y, z); scene.add(s); return s;
+        };
+
+        // --- nebula clouds along the whole flight path ---
+        const nebCols = [['rgba(155,89,182,.55)', 'rgba(155,89,182,0)'], ['rgba(52,152,219,.5)', 'rgba(52,152,219,0)'],
+                         ['rgba(230,126,34,.4)', 'rgba(230,126,34,0)'], ['rgba(224,86,253,.4)', 'rgba(224,86,253,0)']];
+        const nebCount = lowPower ? 8 : 14;
+        for (let i = 0; i < nebCount; i++) {
+            const c = nebCols[i % nebCols.length];
+            const side = i % 2 ? 1 : -1;
+            glow([[0, c[0]], [1, c[1]]], rnd(40, 70), side * rnd(18, 40), rnd(-18, 18), 10 - (i / nebCount) * (N * GAP + 40) - rnd(0, 12), .55);
+        }
+
+        // --- twinkling bright stars (additive layer) ---
+        const twN = lowPower ? 250 : 700;
+        const twPos = new Float32Array(twN * 3);
+        for (let i = 0; i < twN; i++) {
+            twPos[i * 3] = (Math.random() - .5) * 150; twPos[i * 3 + 1] = (Math.random() - .5) * 95;
+            twPos[i * 3 + 2] = 30 + Math.random() * (farZ - 30);
+        }
+        const twGeo = new THREE.BufferGeometry(); twGeo.setAttribute('position', new THREE.BufferAttribute(twPos, 3));
+        const twMat = new THREE.PointsMaterial({ size: .32, color: 0xffffff, transparent: true, opacity: .8,
+            map: glowTex([[0, 'rgba(255,255,255,1)'], [.35, 'rgba(200,220,255,.6)'], [1, 'rgba(200,220,255,0)']]),
+            depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+        scene.add(new THREE.Points(twGeo, twMat));
+
+        // --- lit planet material (fake sun lighting, no scene lights needed) ---
+        const SUN = new THREE.Vector3(-30, 12, -1 * GAP - 14);
+        const litMat = (tex) => new THREE.ShaderMaterial({
+            uniforms: { map: { value: tex }, sunDir: { value: new THREE.Vector3() } },
+            vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ',
+            fragmentShader: 'uniform sampler2D map; uniform vec3 sunDir; varying vec2 vUv; varying vec3 vN; void main(){ float d=max(dot(normalize(vN),sunDir),0.0); vec3 c=texture2D(map,vUv).rgb; gl_FragColor=vec4(c*(0.1+1.0*d),1.0);} '
+        });
+        const planet = (tex, r, pos) => {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), litMat(tex));
+            m.position.copy(pos);
+            m.material.uniforms.sunDir.value.copy(SUN).sub(pos).normalize();
+            scene.add(m); return m;
+        };
+        const blobs = (ctx, w, h, col, n, rmin, rmax) => {
+            ctx.fillStyle = col;
+            for (let i = 0; i < n; i++) {
+                ctx.beginPath();
+                ctx.ellipse(Math.random() * w, Math.random() * h, rnd(rmin, rmax), rnd(rmin, rmax) * .6, Math.random() * 3, 0, 6.3);
+                ctx.fill();
+            }
+        };
+        const earthTex = canvasTex(512, 256, (ctx, w, h) => {
+            ctx.fillStyle = '#1b5fc4'; ctx.fillRect(0, 0, w, h);
+            blobs(ctx, w, h, '#2f8f46', 26, 14, 46); blobs(ctx, w, h, '#8a7a4a', 10, 8, 22);
+            ctx.fillStyle = '#eef4ff'; ctx.fillRect(0, 0, w, 12); ctx.fillRect(0, h - 12, w, 12);
+            ctx.globalAlpha = .55; blobs(ctx, w, h, '#ffffff', 34, 10, 34); ctx.globalAlpha = 1;
+        });
+        const moonTex = canvasTex(256, 128, (ctx, w, h) => {
+            ctx.fillStyle = '#a9a9b0'; ctx.fillRect(0, 0, w, h);
+            blobs(ctx, w, h, '#8b8b93', 30, 4, 14); blobs(ctx, w, h, '#c7c7cf', 20, 2, 7);
+        });
+        const marsTex = canvasTex(256, 128, (ctx, w, h) => {
+            ctx.fillStyle = '#b5532c'; ctx.fillRect(0, 0, w, h);
+            blobs(ctx, w, h, '#8f3d1d', 22, 6, 22); blobs(ctx, w, h, '#d27a4a', 16, 4, 14);
+        });
+        const gasTex = canvasTex(256, 128, (ctx, w, h) => {
+            const cols = ['#d9b27c', '#c4975a', '#e6cfa0', '#b3844a'];
+            for (let y = 0; y < h; y += 8) { ctx.fillStyle = cols[(y / 8) % cols.length | 0]; ctx.fillRect(0, y, w, 8); }
+        });
+
+        // sun: textured core + layered corona
+        const sunTex = canvasTex(256, 128, (ctx, w, h) => {
+            ctx.fillStyle = '#ffb300'; ctx.fillRect(0, 0, w, h);
+            blobs(ctx, w, h, '#ff7a00', 40, 4, 18); blobs(ctx, w, h, '#fff1a8', 40, 3, 12);
+        });
+        const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 40, 28), new THREE.MeshBasicMaterial({ map: sunTex, fog: false }));
+        sun.position.copy(SUN); scene.add(sun);
+        const corona1 = glow([[0, 'rgba(255,200,80,.9)'], [.3, 'rgba(255,140,30,.45)'], [1, 'rgba(255,100,0,0)']], 34, SUN.x, SUN.y, SUN.z - .5, .9);
+        const corona2 = glow([[0, 'rgba(255,230,160,.5)'], [1, 'rgba(255,160,60,0)']], 70, SUN.x, SUN.y, SUN.z - 1, .5);
+
+        // earth + moon
+        const EARTH = new THREE.Vector3(24, -5, -3 * GAP - 6);
+        const earth = planet(earthTex, 4.2, EARTH);
+        const atmo = glow([[.55, 'rgba(90,160,255,0)'], [.72, 'rgba(90,160,255,.55)'], [1, 'rgba(90,160,255,0)']], 14.5, EARTH.x, EARTH.y, EARTH.z - .2, .8);
+        const moon = planet(moonTex, 1.1, EARTH.clone());
+
+        // red planet + ringed gas giant
+        const MARS = new THREE.Vector3(-23, 7, -4 * GAP - 20);
+        const mars = planet(marsTex, 2.4, MARS);
+        const GAS = new THREE.Vector3(26, 6, -5 * GAP - 18);
+        const gas = planet(gasTex, 3.6, GAS);
+        const ringTex = canvasTex(256, 16, (ctx, w, h) => {
+            const cols = ['rgba(230,210,170,.85)', 'rgba(170,140,100,.6)', 'rgba(240,225,190,.9)', 'rgba(150,120,90,.4)'];
+            for (let x = 0; x < w; x += 6) { ctx.fillStyle = cols[(x / 6) % cols.length | 0]; ctx.fillRect(x, 0, 6, h); }
+        });
+        const ringGeo = new THREE.RingGeometry(5, 8.4, 96, 1);
+        const rp = ringGeo.attributes.position, ruv = ringGeo.attributes.uv, v3 = new THREE.Vector3();
+        for (let i = 0; i < rp.count; i++) { v3.fromBufferAttribute(rp, i); ruv.setXY(i, (v3.length() - 5) / 3.4, .5); }
+        const saturnRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+        saturnRing.position.copy(GAS); saturnRing.rotation.x = Math.PI / 2.3; saturnRing.rotation.y = .3; scene.add(saturnRing);
+
+        // --- shooting stars ---
+        const trailTex = canvasTex(256, 16, (ctx, w, h) => {
+            const g = ctx.createLinearGradient(0, 0, w, 0);
+            g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(180,210,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+            ctx.fillStyle = g; ctx.fillRect(0, h * .3, w, h * .4);
+        });
+        const shooters = Array.from({ length: lowPower ? 3 : 6 }, () => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(1, .16), new THREE.MeshBasicMaterial({
+                map: trailTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+            m.visible = false; m.userData = { life: 0, max: 1, v: new THREE.Vector3() }; scene.add(m); return m;
+        });
+        let nextShot = 1;
+        function spawnShot() {
+            const m = shooters.find(s => !s.visible); if (!m) return;
+            const len = rnd(6, 12), ang = rnd(-.75, -.35) + (Math.random() < .5 ? 0 : Math.PI - 2 * (-.5));
+            const dir = new THREE.Vector3(Math.cos(ang), Math.sin(ang), 0);
+            const sp = rnd(34, 56);
+            m.scale.set(len, 1, 1); m.rotation.z = ang;
+            m.position.set(camera.position.x + rnd(-14, 14) - dir.x * 10, camera.position.y + rnd(3, 11), camera.position.z - rnd(22, 44));
+            m.userData.v.copy(dir).multiplyScalar(sp); m.userData.life = 0; m.userData.max = rnd(.7, 1.2);
+            m.material.opacity = 1; m.visible = true;
+        }
+
+        // --- big bang collisions ---
+        const burstTex = glowTex([[0, 'rgba(255,255,255,1)'], [.25, 'rgba(255,220,120,.85)'], [.6, 'rgba(255,120,40,.35)'], [1, 'rgba(255,60,0,0)']]);
+        const dotTex = glowTex([[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,200,100,0)']]);
+        const PN = lowPower ? 40 : 90;
+        const bangs = Array.from({ length: 2 }, () => {
+            const g = new THREE.Group(); g.visible = false; scene.add(g);
+            const a = new THREE.Sprite(spriteMat(dotTex)); const b = new THREE.Sprite(spriteMat(dotTex));
+            a.scale.set(1.3, 1.3, 1); b.scale.set(1.3, 1.3, 1);
+            const flash = new THREE.Sprite(spriteMat(burstTex, 0));
+            const ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 64), new THREE.MeshBasicMaterial({
+                color: 0xffd27a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+            const pPos = new Float32Array(PN * 3), pVel = [];
+            for (let i = 0; i < PN; i++) pVel.push(new THREE.Vector3().randomDirection().multiplyScalar(rnd(2, 9)));
+            const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .5, map: dotTex, transparent: true, opacity: 0,
+                depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: 0xffc27a }));
+            g.add(a, b, flash, ring, pts);
+            return { g, a, b, flash, ring, pts, pVel, t: 0, on: false, d: 8 };
+        });
+        let nextBang = 3;
+        function spawnBang() {
+            const o = bangs.find(x => !x.on); if (!o) return;
+            const side = Math.random() < .5 ? -1 : 1;
+            o.g.position.set(camera.position.x + side * rnd(11, 20), camera.position.y + rnd(-6, 8), camera.position.z - rnd(40, 70));
+            o.t = 0; o.on = true; o.d = rnd(7, 10); o.g.visible = true;
+            o.flash.material.opacity = 0; o.ring.material.opacity = 0; o.pts.material.opacity = 0;
+            o.a.visible = o.b.visible = true;
+        }
+        function stepBang(o, dt) {
+            o.t += dt; const t = o.t, APP = 1.4;
+            if (t < APP) { // two bodies rush together
+                const k = 1 - Math.pow(1 - t / APP, 2), x = o.d * (1 - k);
+                o.a.position.set(-x, x * .35, 0); o.b.position.set(x, -x * .35, 0);
+                o.a.material.opacity = o.b.material.opacity = .6 + .4 * k;
+            } else {
+                const e = t - APP;
+                o.a.visible = o.b.visible = false;
+                const f = Math.max(0, 1 - e / .5); // flash
+                o.flash.material.opacity = f; o.flash.scale.setScalar(2 + e * 22);
+                const rs = 1 + e * 9; o.ring.scale.set(rs, rs, 1); o.ring.material.opacity = Math.max(0, .9 - e / 2.2);
+                o.ring.lookAt(camera.position);
+                const arr = o.pts.geometry.attributes.position.array;
+                for (let i = 0; i < PN; i++) { const v = o.pVel[i], s = e * (1 - e * .12); arr[i * 3] = v.x * s; arr[i * 3 + 1] = v.y * s; arr[i * 3 + 2] = v.z * s; }
+                o.pts.geometry.attributes.position.needsUpdate = true;
+                o.pts.material.opacity = Math.max(0, 1 - e / 2.6);
+                if (e > 2.8) { o.on = false; o.g.visible = false; }
+            }
+        }
+
+        return function update(t, dt, sp) {
+            // slow body motion
+            sun.rotation.y = t * .03 * sp;
+            const pulse = 1 + Math.sin(t * .8 * sp) * .04; corona1.scale.setScalar(34 * pulse); corona2.scale.setScalar(70 * (2 - pulse));
+            earth.rotation.y = t * .08 * sp; mars.rotation.y = t * .06 * sp; gas.rotation.y = t * .05 * sp;
+            const ma = t * .35 * sp; moon.position.set(EARTH.x + Math.cos(ma) * 7.4, EARTH.y + Math.sin(ma * .7) * 1.4, EARTH.z + Math.sin(ma) * 7.4);
+            twMat.opacity = .65 + Math.sin(t * 2.1 * sp) * .2;
+            if (reduceMotion) return;
+            nextShot -= dt; if (nextShot <= 0) { spawnShot(); nextShot = rnd(.9, 2.6); }
+            nextBang -= dt; if (nextBang <= 0) { spawnBang(); nextBang = rnd(5, 9); }
+            shooters.forEach(m => {
+                if (!m.visible) return;
+                const u = m.userData; u.life += dt; m.position.addScaledVector(u.v, dt);
+                const k = u.life / u.max; m.material.opacity = k < .15 ? k / .15 : Math.max(0, 1 - (k - .15) / .85);
+                if (k >= 1) m.visible = false;
+            });
+            bangs.forEach(o => { if (o.on) stepBang(o, dt); });
+        };
+    })();
 
     /* ---------- station 0: hero ---------- */
     const hero = new THREE.Group(); scene.add(hero);
@@ -553,11 +756,21 @@ function fail(reason, err) {
         skillsG.position.copy(anchor(1));
         servicesG.position.copy(anchor(2));
         serviceCards.forEach((m, i) => {
-            const k = i - 1.5;
-            m.userData.home = new THREE.Vector3(k * 4.1, 0, -Math.abs(k) * .5);
-            m.userData.rotY = -k * .2;
-            const pr = m.userData.prop;
-            if (pr) { pr.y0 = 2.95; pr.g.position.set(k * 4.1, 2.95, -Math.abs(k) * .5 + .7); }
+            if (portrait) {
+                // Ring layout on mobile
+                const a = i * SVC_STEP;
+                m.userData.home = new THREE.Vector3(Math.sin(a) * SVC_R, 0, Math.cos(a) * SVC_R);
+                m.userData.rotY = -a;
+                m.userData.i = i;
+                const pr = m.userData.prop;
+                if (pr) { pr.y0 = SVC_R * .6 + 2.5; pr.g.position.set(Math.sin(a) * SVC_R, pr.y0, Math.cos(a) * SVC_R + .7); }
+            } else {
+                const k = i - 1.5;
+                m.userData.home = new THREE.Vector3(k * 4.1, 0, -Math.abs(k) * .5);
+                m.userData.rotY = -k * .2;
+                const pr = m.userData.prop;
+                if (pr) { pr.y0 = 2.95; pr.g.position.set(k * 4.1, 2.95, -Math.abs(k) * .5 + .7); }
+            }
         });
         projectsG.position.copy(anchor(3));
         eduG.position.copy(anchor(4));
@@ -592,7 +805,7 @@ function fail(reason, err) {
 
     // camera path + look-at path, one control point per station
     const camCurve = () => new THREE.CatmullRomCurve3(
-        Array.from({ length: N }, (_, i) => anchor(i).add(new THREE.Vector3(0, .6, BASE_DIST[i] * fit))), false, 'centripetal');
+        Array.from({ length: N }, (_, i) => anchor(i).add(new THREE.Vector3(0, .6, (portrait && i === 3) ? 13 : BASE_DIST[i] * fit))), false, 'centripetal');
     const lookCurve = () => new THREE.CatmullRomCurve3(Array.from({ length: N }, (_, i) => anchor(i)), false, 'centripetal');
     let camPath = camCurve(), lookPath = lookCurve();
 
@@ -601,6 +814,22 @@ function fail(reason, err) {
     const raycaster = new THREE.Raycaster();
     let hovered = null, active = 0;
     let activeRing = null, dragRing = null; // set after rings built
+    // --- service-ring state (mobile portrait) ---
+    let svcRot = 0, svcTarget = 0, svcIndex = 0;
+    const SVC_R = 3.5, SVC_STEP = (Math.PI * 2) / 4; // 4 service cards
+    function goSvc(d) { svcTarget = Math.round(svcTarget / SVC_STEP) * SVC_STEP - d * SVC_STEP; }
+    document.getElementById('prevSvc')?.addEventListener('click', () => goSvc(-1));
+    document.getElementById('nextSvc')?.addEventListener('click', () => goSvc(1));
+    // --- project tab state (mobile portrait: 0=games, 1=apps) ---
+    let projTab = 0, projTabX = 0;
+    function switchProjTab(t) {
+        projTab = t;
+        document.querySelectorAll('.proj-tab').forEach((b, k) => b.classList.toggle('active', k === t));
+        document.getElementById('panel-3')?.classList.toggle('show-apps', t === 1);
+        activeRing = t === 0 ? ringGame : ringApp;
+    }
+    document.getElementById('tabGame')?.addEventListener('click', () => switchProjTab(0));
+    document.getElementById('tabApp')?.addEventListener('click', () => switchProjTab(1));
 
     function setRingTitle(state) {
         const isGame = state.list[0].p.kind === 'game';
@@ -679,13 +908,17 @@ function fail(reason, err) {
     }
     addEventListener('pointermove', e => {
         updateNdc(e);
+        const dx = e.clientX - pointer.lastX; pointer.lastX = e.clientX;
         if (pointer.down && active === 3) {
-            const dx = e.clientX - pointer.lastX; pointer.lastX = e.clientX;
             if (Math.abs(e.clientX - pointer.startX) > 6) pointer.dragging = true;
             if (pointer.dragging) {
-                if (!dragRing) { dragRing = hovered?.userData?.ring || (pointer.nx < 0 ? ringGame : ringApp); activeRing = dragRing; }
+                if (!dragRing) { dragRing = portrait ? (projTab === 0 ? ringGame : ringApp) : (hovered?.userData?.ring || (pointer.nx < 0 ? ringGame : ringApp)); activeRing = dragRing; }
                 dragRing.rot += dx * .007; dragRing.target = dragRing.rot; dragRing.vel = dx * .007;
             }
+        } else if (pointer.down && active === 2 && portrait) {
+            // Swipe to rotate service ring on mobile
+            if (Math.abs(e.clientX - pointer.startX) > 6) pointer.dragging = true;
+            if (pointer.dragging) { svcTarget -= dx * .012; }
         }
     });
     canvas.addEventListener('pointerdown', e => {
@@ -696,6 +929,11 @@ function fail(reason, err) {
     addEventListener('pointerup', e => {
         if (!pointer.down) return;
         pointer.down = false;
+        if (pointer.dragging && active === 2 && portrait) {
+            pointer.dragging = false;
+            svcTarget = Math.round(svcTarget / SVC_STEP) * SVC_STEP;
+            return;
+        }
         if (pointer.dragging) {
             pointer.dragging = false;
             activeRing.target = Math.round((activeRing.rot + activeRing.vel * 10) / activeRing.step) * activeRing.step;
@@ -770,7 +1008,11 @@ function fail(reason, err) {
         camPath.getPoint(tt, camPos); lookPath.getPoint(tt, lookAtPos);
         pointer.mx += (pointer.nx - pointer.mx) * .06;
         pointer.my += (pointer.ny - pointer.my) * .06;
-        camera.position.set(camPos.x + pointer.mx * 1.1, camPos.y + pointer.my * .7, camPos.z);
+        // Portrait: two camera points at the projects station - one on Games, one on Apps
+        const w3 = portrait ? Math.max(0, 1 - Math.abs(u - 3)) : 0;
+        projTabX += ((projTab === 0 ? -5.5 : 5.5) * w3 - projTabX) * .08;
+        camera.position.set(camPos.x + pointer.mx * 1.1 + projTabX, camPos.y + pointer.my * .7, camPos.z);
+        lookAtPos.x += projTabX;
         camera.lookAt(lookAtPos);
         const idx = Math.round(pc * (N - 1));
         if (idx !== active) setActive(idx);
@@ -804,14 +1046,39 @@ function fail(reason, err) {
         if (active === 1 && hoverCapable) showSkill(hovered && hovered.userData.kind === 'skill' ? hovered.userData.skill : null);
 
         // services
-        serviceCards.forEach(m => {
-            const h = hovered === m;
-            off.set(0, h ? .25 : Math.sin(t * 1.1 * sp + m.userData.i) * .1, h ? 1 : 0);
-            m.position.lerp(tmp.copy(m.userData.home).add(off), .12);
-            m.rotation.y += (m.userData.rotY + (h ? pointer.mx * .3 : 0) - m.rotation.y) * .1;
-            m.rotation.x += ((h ? -pointer.my * .2 : 0) - m.rotation.x) * .1;
-            m.scale.setScalar(m.scale.x + ((h ? 1.07 : 1) - m.scale.x) * .15);
-        });
+        if (portrait) {
+            // Mobile: service cards as rotating ring
+            svcRot += (svcTarget - svcRot) * .09;
+            const svcNear = ((Math.round(-svcRot / SVC_STEP) % 4) + 4) % 4;
+            if (svcNear !== svcIndex) {
+                svcIndex = svcNear;
+                const svcName = ['Game Dev', 'App Dev', 'ML/DL', 'Web Dev'][svcNear];
+                const el = document.getElementById('svcTitle');
+                if (el) el.textContent = svcName;
+                const ec = document.getElementById('svcCount');
+                if (ec) ec.textContent = `${svcNear + 1} / 4`;
+            }
+            serviceCards.forEach(m => {
+                const baseAngle = m.userData.i * SVC_STEP + svcRot;
+                const x = Math.sin(baseAngle) * SVC_R;
+                const z = Math.cos(baseAngle) * SVC_R;
+                const isFront = m.userData.i === svcNear;
+                const h = hovered === m;
+                m.position.lerp(new THREE.Vector3(x, h ? .25 : Math.sin(t * 1.1 * sp + m.userData.i) * .1, z), .12);
+                m.rotation.y += (-baseAngle + (h ? pointer.mx * .2 : 0) - m.rotation.y) * .1;
+                m.scale.setScalar(m.scale.x + ((h ? 1.1 : isFront ? 1.04 : 0.85) - m.scale.x) * .15);
+            });
+        } else {
+            // Desktop: fan layout
+            serviceCards.forEach(m => {
+                const h = hovered === m;
+                off.set(0, h ? .25 : Math.sin(t * 1.1 * sp + m.userData.i) * .1, h ? 1 : 0);
+                m.position.lerp(tmp.copy(m.userData.home).add(off), .12);
+                m.rotation.y += (m.userData.rotY + (h ? pointer.mx * .3 : 0) - m.rotation.y) * .1;
+                m.rotation.x += ((h ? -pointer.my * .2 : 0) - m.rotation.x) * .1;
+                m.scale.setScalar(m.scale.x + ((h ? 1.07 : 1) - m.scale.x) * .15);
+            });
+        }
 
         // projects rings (game + app)
         [ringGame, ringApp].forEach(state => {
@@ -880,6 +1147,8 @@ function fail(reason, err) {
                 heroPhoto.position.y + Math.sin(a) * pr.Ry,
                 Math.cos(a) * pr.Rz);
         });
+
+        space(t, dt, sp);
 
         // floaters
         floaters.forEach(m => {

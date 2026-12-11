@@ -78,7 +78,15 @@
 
     <!-- 2: SERVICES -->
     <section class="panel" id="panel-2" aria-label="Services">
-        <div class="panel-head"><h2>🚀 My Services</h2><p>Move your mouse over the cards</p></div>
+        <div class="panel-head"><h2>🚀 My Services</h2><p class="desktop-hint">Move your mouse over the cards</p><p class="mobile-hint">Swipe or use arrows to explore</p></div>
+        <div class="svc-controls ui">
+            <button class="round" id="prevSvc" aria-label="Previous service">‹</button>
+            <div class="svc-meta">
+                <strong id="svcTitle">Game Dev</strong>
+                <span id="svcCount">1 / 4</span>
+            </div>
+            <button class="round" id="nextSvc" aria-label="Next service">›</button>
+        </div>
         <div class="sr-only">
             <h3>Unity Game Development</h3><p>Front-end design, back-end game mechanics, ads integration, cloud save, authentication, in-app purchases, multiplayer mode.</p>
             <h3>Flutter App Development</h3><p>Front-end design, Firebase and MongoDB back-end, ads, cloud save, authentication, in-app purchases, API integration, JSON, Dart, Python.</p>
@@ -90,6 +98,10 @@
     <!-- 3: PROJECTS -->
     <section class="panel" id="panel-3" aria-label="Projects">
         <div class="panel-head"><h2>🎮 Projects</h2><p>Drag to spin a ring · click a card to open it</p></div>
+        <div class="proj-tabs ui">
+            <button class="proj-tab active" id="tabGame">🎮 Games</button>
+            <button class="proj-tab" id="tabApp">📱 Apps</button>
+        </div>
         <div class="proj-controls ui">
             <div class="ring-ctrl">
                 <div class="ring-label">🎮 Games</div>
