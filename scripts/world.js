@@ -10,6 +10,7 @@ const CERTIFICATES = [
     { title: 'Certificate 4', img: 'images/Certificate/IMG_20261208_234016.jpg.jpeg' },
     { title: 'Certificate 5', img: 'images/Certificate/IMG_20261208_234030.jpg.jpeg' },
     { title: 'SkillNet Certificate', img: 'images/Certificate/skillnet-certificate.png' },
+    { title: 'Certificate 7', img: 'images/Certificate/IMG_20261228_213625.jpg.jpeg' },
 ];
 
 const SKILLS = [
