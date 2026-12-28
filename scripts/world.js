@@ -104,7 +104,7 @@ const N = 7; // stations: 0 home, 1 skills, 2 services, 3 projects, 4 education,
 const GAP = 38;
 const ANCHOR_X = [0, 6, -6, 0, 6, -5, -4];
 const ANCHOR_Y = [0, -1, 1, 0, -1, 0.5, 0];
-const BASE_DIST = [10, 11.5, 13, 17.5, 12, 11, 10.5];
+const BASE_DIST = [10, 11.5, 13, 17.5, 12, 15.5, 10.5];
 
 /* ------------------------------------------------------------------ boot */
 const $ = s => document.querySelector(s);
@@ -606,7 +606,9 @@ function fail(reason, err) {
     const certG = new THREE.Group(); scene.add(certG);
     let certIndex = 0;
     const certRing = new THREE.Group(); certG.add(certRing);
-    const CERT_R = 4.5, CERT_STEP = (Math.PI * 2) / CERTIFICATES.length;
+    const CERT_STEP = (Math.PI * 2) / CERTIFICATES.length;
+    // radius grows with the card count so neighbouring frames (3.4 wide) never touch
+    const CERT_R = Math.max(4.5, (3.4 + 1.5) / (2 * Math.sin(Math.PI / CERTIFICATES.length)));
     const certFrames = CERTIFICATES.map((c, k) => {
         const angle = k * CERT_STEP;
         const g = new THREE.Group();
